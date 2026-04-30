@@ -1,0 +1,71 @@
+services:
+  db:
+    image: postgres:16
+    container_name: lb_db
+    environment:
+      POSTGRES_DB: labdb
+      POSTGRES_USER: labuser
+      POSTGRES_PASSWORD: labpass
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U labuser -d labdb"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  api1:
+    build: ./app
+    container_name: backend_1
+    environment:
+      DATABASE_URL: postgresql+psycopg2://labuser:labpass@db:5432/labdb
+      JWT_SECRET: super_secret_lab_key
+      BACKEND_NAME: Backend 1
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8081:8000"
+
+  api2:
+    build: ./app
+    container_name: backend_2
+    environment:
+      DATABASE_URL: postgresql+psycopg2://labuser:labpass@db:5432/labdb
+      JWT_SECRET: super_secret_lab_key
+      BACKEND_NAME: Backend 2
+    depends_on:
+      db:
+        condition: service_healthy
+    expose:
+      - "8000"
+
+  api3:
+    build: ./app
+    container_name: backend_3
+    environment:
+      DATABASE_URL: postgresql+psycopg2://labuser:labpass@db:5432/labdb
+      JWT_SECRET: super_secret_lab_key
+      BACKEND_NAME: Backend 3
+    depends_on:
+      db:
+        condition: service_healthy
+    expose:
+      - "8000"
+
+  nginx:
+    image: nginx:1.27
+    container_name: lb_nginx
+    ports:
+      - "8080:80"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - api1
+      - api2
+      - api3
+
+volumes:
+  postgres_data:
